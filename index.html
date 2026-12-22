@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101727" />
+    <title>Moto Rush · 越野摩托</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="flag" viewBox="0 0 24 24">
+        <path d="M4 21V4m0 1c6-5 10 4 17-1v12c-7 5-11-4-17 1" />
+        <path
+          stroke="none"
+          fill="currentColor"
+          d="M4 5l5-1v4l-5 1zm5 3 6 1.5v4L9 12zm6 1.5v-4l6-1v4zm0 4 6-1v4l-6 1zM4 13l5-1v4l-5 1z"
+        />
+      </symbol>
+      <symbol id="cup" viewBox="0 0 24 24">
+        <path d="M6 4h12v6a6 6 0 0 1-12 0zM6 6H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v4m-4 1h8" />
+      </symbol>
+      <symbol id="loud" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14" />
+      </symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13 0 6 6m0-6-6 6" /></symbol>
+      <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5" /></symbol>
+      <symbol id="help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.2 9a3 3 0 1 1 4.3 2.8Q12 12.4 12 14m0 3v.15" />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14" /></symbol>
+    </svg>
+    <header>
+      <div class="track">
+        <i
+          ><svg><use href="#flag" /></svg></i
+        ><b>海岸环线</b><small>2 圈</small>
+      </div>
+      <div id="stats" hidden><b id="place"></b><span id="lap"></span><span id="timer"></span></div>
+      <div class="tools">
+        <div class="best">
+          <svg><use href="#cup" /></svg><span>最佳用时</span><strong id="record">--:--.--</strong>
+        </div>
+        <button id="helpBtn" aria-label="玩法说明" title="玩法说明">
+          <svg><use href="#help" /></svg>
+        </button>
+        <button id="audio" aria-label="切换声音" title="切换声音">
+          <svg><use href="#loud" /></svg>
+        </button>
+        <button id="fullscreen" aria-label="全屏" title="全屏">
+          <svg><use href="#full" /></svg>
+        </button>
+        <button id="pauseBtn" aria-label="暂停" title="暂停" hidden>
+          <svg><use href="#pause" /></svg>
+        </button>
+      </div>
+    </header>
+    <main>
+      <canvas id="screen" aria-label="海岸环线越野摩托比赛"></canvas>
+      <section id="menu">
+        <svg id="title" role="img" aria-label="Moto Rush" viewBox="0 0 415 86">
+          <defs>
+            <linearGradient id="ice" x2="0" y2="1">
+              <stop offset=".52" stop-color="#fffef0" />
+              <stop offset=".53" stop-color="#d9f4fe" />
+              <stop offset="1" stop-color="#a2d6fd" />
+            </linearGradient>
+            <linearGradient id="fire" x2="0" y2="1">
+              <stop stop-color="#ff9635" />
+              <stop offset=".46" stop-color="#ff6725" />
+              <stop offset=".47" stop-color="#ff4620" />
+              <stop offset="1" stop-color="#ed2720" />
+            </linearGradient>
+            <path
+              id="moto"
+              fill-rule="evenodd"
+              d="M0 52V0H15L23 17 31 0H46V52H33V21L25 38H21L13 21V52Z M51 7L58 0H84L91 7V45L84 52H58L51 45ZM65 12V40H77V12Z M94 0H132V13H120V52H106V13H94Z M135 7L142 0H168L175 7V45L168 52H142L135 45ZM149 12V40H161V12Z"
+            />
+            <path
+              id="rush"
+              fill-rule="evenodd"
+              d="M183 52V0H217L224 7V27L218 33 226 52H211L204 35H197V52ZM197 12V23H210V12Z M229 0H243V40H255V0H269V45L262 52H236L229 45Z M274 7L281 0H313V12H288V19H307L314 26V45L307 52H274V40H300V32H281L274 25Z M319 0H333V19H346V0H360V52H346V32H333V52H319Z"
+            />
+            <g id="letters">
+              <use href="#moto" />
+              <use href="#rush" />
+            </g>
+          </defs>
+          <g transform="translate(41 9) skewX(-13)">
+            <path fill="#101932" d="M-33 6H0V16H-23ZM-29 23H0V33H-17ZM-22 40H0V50H-11Z" />
+            <path fill="#ff4b23" d="M-26 9H0V13H-22ZM-21 26H0V30H-17ZM-15 43H0V47H-11Z" />
+            <use href="#letters" y="10" fill="#0b1227" stroke="#0b1227" stroke-width="12" />
+            <use href="#letters" y="6" fill="#39476d" stroke="#101932" stroke-width="11" />
+            <use href="#letters" y="5" fill="#4b5778" stroke="#101932" stroke-width="5" />
+            <use href="#letters" stroke="#101932" stroke-width="8" />
+            <use href="#moto" fill="url(#ice)" />
+            <use href="#rush" fill="url(#fire)" />
+            <path
+              stroke="#ffca6a"
+              stroke-width="1.7"
+              fill="none"
+              d="M184 1H217M229 1H243M255 1H269M281 1H313M319 1H333M346 1H360"
+            />
+          </g>
+        </svg>
+        <button id="start" class="primary"><span class="fast"></span>开始比赛</button>
+      </section>
+      <div id="hud" hidden>
+        <div><b id="speed"></b> km/h</div>
+        <div class="gauge">
+          <span id="heatLabel">引擎温度</span>
+          <div><i id="heat"></i></div>
+        </div>
+      </div>
+      <div id="cue" hidden></div>
+      <div id="cover" hidden>
+        <article>
+          <h1 id="heading"></h1>
+          <div id="tips" hidden>
+            <p><b>油门与涡轮</b>　按住 A 加速，按 S 冲刺。过热会失去动力，经过蓝色箭头可以降温。</p>
+            <p>
+              <b>飞跃与落地</b>　上坡前按 ← 抬头，腾空后按 →
+              压头。让两轮顺着坡面着地，获得短暂加速。车身倾斜过大会摔车。
+            </p>
+            <p><b>超车与避障</b>　按 ↑ ↓ 换道，避开泥地和前车。提前抬头能越过黄黑路障。跑完两圈，争夺第一。</p>
+          </div>
+          <div id="result" hidden></div>
+          <button id="continue" class="primary"></button>
+          <button id="back">返回起点</button>
+        </article>
+      </div>
+    </main>
+    <footer>
+      <div class="keys">
+        <span><kbd>A</kbd>油门</span><span><kbd>S</kbd>涡轮加速</span>
+        <em></em>
+        <span><kbd>←</kbd>抬头</span><span><kbd>→</kbd>压头</span><span><kbd>↑</kbd><kbd>↓</kbd>换道</span>
+        <em></em><span><kbd>Esc</kbd>暂停</span>
+      </div>
+      <div id="touch">
+        <div><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button></div>
+        <div><button data-key="ArrowLeft">抬头</button><button data-key="ArrowRight">压头</button></div>
+        <div><button data-key="KeyS">涡轮</button><button data-key="KeyA">油门</button></div>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
