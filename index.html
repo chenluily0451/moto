@@ -123,7 +123,8 @@
               <b>飞跃与落地</b>　上坡前按 ← 抬头，腾空后按 →
               压头。让两轮顺着坡面着地，获得短暂加速。车身倾斜过大会摔车。
             </p>
-            <p><b>超车与避障</b>　按 ↑ ↓ 换道，避开泥地和前车。提前抬头能越过黄黑路障。跑完两圈，争夺第一。</p>
+            <p><b>换道避障</b>　黄黑矮栏可以抬头越过。红白高墙必须按 ↑ ↓ 换道绕开。</p>
+            <p><b>绊倒对手</b>　领先约一个车身时切入对手车道，用后轮碰对方前轮。小心追尾，摔车后会自动起身。</p>
           </div>
           <div id="result" hidden></div>
           <button id="continue" class="primary"></button>
@@ -139,9 +140,14 @@
         <em></em><span><kbd>Esc</kbd>暂停</span>
       </div>
       <div id="touch">
-        <div><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button></div>
-        <div><button data-key="ArrowLeft">抬头</button><button data-key="ArrowRight">压头</button></div>
-        <div><button data-key="KeyS">涡轮</button><button data-key="KeyA">油门</button></div>
+        <div class="lanes">
+          <button data-key="ArrowUp" aria-label="向上换道">↑</button
+          ><button data-key="ArrowDown" aria-label="向下换道">↓</button>
+        </div>
+        <div class="lean">
+          <button data-key="ArrowLeft">抬头</button><button data-key="ArrowRight">压头</button>
+        </div>
+        <div class="drive"><button data-key="KeyS">加速</button><button data-key="KeyA">油门</button></div>
       </div>
     </footer>
     <script type="module" src="/src/main.ts"></script>

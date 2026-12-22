@@ -6,7 +6,7 @@ export const LAP = 7200,
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 export type Controls = { gas: boolean; turbo: boolean; lean: number; shift: number }
 export const neutral = (): Controls => ({ gas: false, turbo: false, lean: 0, shift: 0 })
-type Item = { x: number; lane: number; kind: 'mud' | 'cool' | 'log'; size: number }
+type Item = { x: number; lane: number; kind: 'mud' | 'cool' | 'log' | 'wall'; size: number }
 export const items: Item[] = []
 export const hills: { x: number; up: number; top: number; down: number; h: number }[] = []
 for (const base of [0, LAP]) {
@@ -37,10 +37,19 @@ for (const base of [0, LAP]) {
     items.push(
       { x: p + base, lane, kind: 'cool', size: 80 },
       { x: p + base + 14, lane: (lane + 2) % 4, kind: 'mud', size: 68 },
-      { x: p + base + 24, lane: (lane + 1) % 4, kind: 'log', size: 14 },
+      { x: p + base + 24, lane: (lane + 1) % 4, kind: 'log', size: 22 },
     )
   }
+  for (const [x, lane] of [
+    [2230, 2],
+    [4610, 0],
+    [5495, 3],
+    [7135, 1],
+  ]) {
+    items.push({ x: base + x, lane: (lane + base / LAP) % 4, kind: 'wall', size: 34 })
+  }
 }
+items.sort((a, b) => a.x - b.x)
 export function ground(x: number) {
   for (const h of hills) {
     const d = x - h.x
@@ -72,6 +81,9 @@ export class Bike {
   time = 0
   lastItem = -1
   wheelie = 0
+  pendingShift = 0
+  bump = 0
+  trips = 0
   adjusted = false
   id: number
   constructor(id: number) {
@@ -83,15 +95,16 @@ export class Bike {
     this.event = s
     this.flash = 0.75
   }
-  crash() {
+  crash(reason = '摔车') {
     if (this.shield > 0 || this.time) return
     this.speed *= 0.28
     this.stun = 1.1
     this.shield = 2.4
     this.surge = 0
     this.wheelie = 0
+    this.pendingShift = this.bump = 0
     this.turbo = false
-    this.say('摔车')
+    this.say(reason)
   }
 }
 
@@ -121,7 +134,7 @@ function drive(b: Bike, pack: Bike[], t: number): Controls {
     const blocked = pack.some(
       (a) => a !== b && a.x > b.x && a.x < b.x + 86 && a.target === b.target && a.speed < b.speed + 5,
     )
-    if (b.lane === b.target && (hazard?.kind === 'mud' || blocked)) {
+    if (b.lane === b.target && (hazard?.kind === 'mud' || hazard?.kind === 'wall' || blocked)) {
       for (const d of [wave > 0 ? 1 : -1, wave > 0 ? -1 : 1]) {
         const lane = b.lane + d
         if (lane < 0 || lane > 3 || pack.some((a) => a.target === lane && Math.abs(a.x - b.x) < 70)) continue
@@ -139,8 +152,11 @@ function move(b: Bike, c: Controls) {
   const dt = STEP
   for (const k of ['stun', 'shield', 'surge', 'flash', 'hot'] as const) b[k] = Math.max(0, b[k] - dt)
   if (b.stun > 0 || b.time) c = neutral()
-  if (c.shift && !b.airborne && Math.abs(b.target - b.lane) < 0.35)
-    b.target = clamp(b.target + Math.sign(c.shift), 0, 3)
+  if (c.shift) b.pendingShift = Math.sign(c.shift)
+  if (b.pendingShift && !b.airborne && Math.abs(b.target - b.lane) < 0.35) {
+    b.target = clamp(b.target + b.pendingShift, 0, 3)
+    b.pendingShift = 0
+  }
   b.lane += clamp(b.target - b.lane, -dt * 5, dt * 5)
   b.turbo = c.turbo && !b.hot
   b.heat = clamp(b.heat + dt * (b.turbo ? 18 : b.hot ? -70 : -14), 0, 100)
@@ -204,9 +220,22 @@ function move(b: Bike, c: Controls) {
       b.pitch = slope(b.x)
     }
   }
+  b.bump = Math.max(0, b.bump - dt)
   for (const a of items) {
-    if (a.lane !== Math.round(b.lane) || b.x < a.x - 12 || b.x > a.x + a.size - 12 || b.y > floor + 5 || b.stun)
+    if (a.x > b.x + 24) break
+    if (a.lane !== Math.round(b.lane) || b.x > a.x + a.size || b.stun) continue
+    if (a.kind === 'wall') {
+      // A hard barrier stops the bike. Recover on the adjacent lane, even during respawn protection.
+      b.speed = 0
+      b.x = a.x - 24
+      b.airborne = false
+      b.y = ground(b.x)
+      b.vy = 0
+      b.crash('撞墙')
+      b.target = a.lane + (a.lane < 2 ? 1 : -1)
       continue
+    }
+    if (b.x < a.x - 12 || b.x > a.x + a.size - 12 || b.y > floor + 5) continue
     if (a.kind === 'mud') {
       b.speed = Math.max(0, b.speed - 440 * dt)
       b.say('泥地')
@@ -215,13 +244,35 @@ function move(b: Bike, c: Controls) {
       if (a.kind === 'cool') {
         b.heat = b.hot = 0
         b.say('冷却')
-      } else if (b.pitch < 0.32) b.crash()
+      } else if (b.pitch < 0.29) b.crash()
       else {
         b.speed = Math.min(365, b.speed + 22)
+        b.bump = 0.24
         b.say('越障')
       }
     }
   }
+}
+
+// Share the axle geometry with the sprite renderer. A raised front wheel can miss the tire ahead.
+export function chassis(b: Bike) {
+  const rise = 16 * Math.sin(b.pitch)
+  const span = 16 * Math.cos(b.pitch)
+  const lift = b.airborne ? 0 : Math.max(0, ground(b.x - span) + rise - b.y, ground(b.x + span) - rise - b.y)
+  return { span, rise, height: b.y + lift + 12 * Math.sin((Math.PI * b.bump) / 0.24) }
+}
+
+function wheelContact(trailer: Bike, leader: Bike) {
+  const gap = leader.x - trailer.x
+  if (gap < 12 || gap > 52 || trailer.speed < 40 || Math.abs(trailer.lane - leader.lane) > 0.5) return
+  const front = chassis(trailer),
+    rear = chassis(leader)
+  const dx = gap - front.span - rear.span
+  const dy = front.height + front.rise - (rear.height - rear.rise)
+  if (dx * dx + dy * dy >= 20 * 20) return
+  trailer.crash('被绊倒')
+  leader.trips++
+  leader.say('绊倒对手')
 }
 export class Race {
   bikes = [0, 1, 2, 3].map((id) => new Bike(id))
@@ -242,21 +293,8 @@ export class Race {
     }
     for (const a of this.bikes)
       for (const b of this.bikes) {
-        if (
-          a === b ||
-          a.time ||
-          b.time ||
-          a.shield ||
-          b.shield ||
-          Math.abs(a.lane - b.lane) > 0.55 ||
-          Math.abs(a.y - b.y) > 19
-        )
-          continue
-        if (a.x <= b.x && a.x > b.x - 39 && a.speed >= b.speed - 12) {
-          a.speed *= 0.56
-          a.shield = 0.7
-          a.say('碰撞')
-        }
+        if (a === b || a.time || b.time || a.shield || b.shield || a.stun || b.stun) continue
+        wheelContact(a, b)
       }
   }
 }

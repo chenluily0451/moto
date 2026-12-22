@@ -70,14 +70,88 @@ test('lane changes, bounds and rear-end collision', () => {
   rival.speed = 10
   rival.lane = rival.target = b.lane
   race.tick(gas)
-  assert.equal(b.event, '碰撞')
+  assert.equal(b.event, '被绊倒')
+  assert.ok(b.stun)
+  assert.equal(rival.trips, 1)
+  assert.equal(rival.stun, 0)
 })
+test('cutting in with the rear wheel trips a rival once, then they recover', () => {
+  const race = new Race()
+  const b = race.player,
+    rival = race.bikes[1]
+  race.bikes.length = 2
+  Object.assign(b, { x: 145, speed: 215, lane: 1, target: 1 })
+  Object.assign(rival, { x: 110, speed: 190, lane: 2, target: 2 })
+  race.tick({ ...gas, shift: 1 })
+  assert.equal(rival.stun, 0)
+  for (let i = 0; i < 20; i++) race.tick(gas)
+  assert.ok(rival.stun)
+  assert.equal(b.trips, 1)
+  assert.equal(b.event, '绊倒对手')
+  assert.ok(b.speed > 215)
+  for (let i = 0; i < 150; i++) race.tick(gas)
+  assert.equal(rival.stun, 0)
+  assert.ok(rival.speed > 0)
+  assert.equal(b.trips, 1)
+})
+
+test('airborne or raised front wheels and other lanes are safe', () => {
+  for (const overrides of [{ lane: 1, target: 1 }, { pitch: 0.85 }, { airborne: true, y: 40 }, { shield: 1 }]) {
+    const race = new Race()
+    race.bikes.length = 2
+    Object.assign(race.player, { x: 150, speed: 160, lane: 2, target: 2 })
+    Object.assign(race.bikes[1], { x: 117, speed: 210, lane: 2, target: 2, ...overrides })
+    race.tick(gas)
+    assert.equal(race.bikes[1].stun, 0)
+    assert.equal(race.player.trips, 0)
+  }
+})
+
+test('a wall stops even a wheelie, then moves the rider to safety', () => {
+  const wall = items.find((i) => i.kind === 'wall')
+  const r = setup(),
+    b = r.player
+  Object.assign(b, { x: wall.x - 40, lane: wall.lane, target: wall.lane, pitch: 0.6, speed: 200 })
+  for (let i = 0; i < 16; i++) r.tick({ ...gas, lean: 1 })
+  assert.equal(b.event, '撞墙')
+  assert.ok(b.stun && b.speed === 0 && b.x < wall.x)
+  for (let i = 0; i < 260; i++) r.tick(gas)
+  assert.notEqual(b.lane, wall.lane)
+  assert.ok(b.x > wall.x + wall.size)
+})
+
+test('a lane tap in midair takes effect on landing and avoids the wall', () => {
+  const wall = items.find((i) => i.kind === 'wall')
+  const r = setup(),
+    b = r.player
+  Object.assign(b, {
+    x: wall.x - 135,
+    lane: wall.lane,
+    target: wall.lane,
+    speed: 220,
+    y: 12,
+    airborne: true,
+    vy: -60,
+  })
+  r.tick({ ...gas, shift: -1 })
+  assert.equal(b.lane, wall.lane)
+  for (let i = 0; i < 105; i++) r.tick(gas)
+  assert.equal(b.lane, wall.lane - 1)
+  assert.ok(b.x > wall.x + wall.size && !b.stun)
+})
+
 test('two laps are winnable against moving rivals with timed controls', () => {
   const race = new Race(),
     b = race.player
   while (!b.time && race.elapsed < 110) {
     const log = items.some((i) => i.kind === 'log' && i.lane === b.lane && b.x < i.x && b.x + 68 > i.x)
-    race.tick({ ...gas, turbo: race.elapsed % 5 < 2.1, lean: b.airborne && b.pitch > 0.05 ? -1 : log ? 1 : 0 })
+    const wall = items.some((i) => i.kind === 'wall' && i.lane === b.target && i.x > b.x && i.x < b.x + 130)
+    race.tick({
+      ...gas,
+      turbo: race.elapsed % 5 < 2,
+      shift: wall ? (b.target < 2 ? 1 : -1) : 0,
+      lean: b.airborne && b.pitch > 0.05 ? -1 : log ? 1 : 0,
+    })
   }
   assert.ok(b.time > 0 && b.x >= LINE + FINISH)
   assert.ok(race.bikes.every((r) => r.x > 9000))

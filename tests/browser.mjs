@@ -45,6 +45,30 @@ try {
   })
   mobile.on('pageerror', (e) => errors.push(e))
   await mobile.goto(url)
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [667, 320],
+    [844, 390],
+  ]) {
+    await mobile.setViewportSize({ width, height })
+    await mobile.waitForFunction(() => {
+      const canvas = document.querySelector('#screen')
+      return canvas.getContext('2d').getImageData(canvas.width/2, 0, 1, 1).data[2] > 100
+    })
+    const keys = await mobile
+      .locator('[data-key]')
+      .evaluateAll((buttons) => buttons.map((btn) => btn.getBoundingClientRect().toJSON()))
+    for (const key of keys)
+      assert.ok(
+        key.width >= 44 && key.height >= 44 && key.left >= 0 && key.right <= width && key.bottom <= height,
+      )
+    for (const i of [0, 4]) {
+      assert.equal(keys[i].x, keys[i + 1].x)
+      assert.ok(keys[i].bottom < keys[i + 1].top)
+    }
+    await mobile.screenshot({ path: '/tmp/moto-layout-' + width + '.png' })
+  }
   await mobile.tap('#start')
   const session = await mobile.context().newCDPSession(mobile)
   const points = await mobile.locator('[data-key]').evaluateAll((buttons) =>
@@ -61,11 +85,23 @@ try {
   await mobile.waitForTimeout(250)
   assert.equal(await mobile.locator('.held').count(), 2)
   await mobile.screenshot({ path: '/tmp/moto-touch.png' })
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [
+      { ...points[4], id: 5 },
+      { ...points[2], id: 2 },
+    ],
+  })
+  await mobile.waitForSelector('[data-key=KeyS].held', { timeout: 2000 })
+  assert.equal(await mobile.locator('[data-key=KeyA].held').count(), 0)
+  await touch('touchMove', 5, 2)
+  await mobile.waitForSelector('[data-key=KeyA].held', { timeout: 2000 })
+  assert.equal(await mobile.locator('[data-key=KeyS].held').count(), 0)
   await touch('touchEnd')
   await mobile.waitForFunction(() => !document.querySelector('.held'))
   await mobile.close()
   // Replay an entire race in the offline bundle with a synthetic display clock.
-  const offline = await browser.newPage()
+  const offline = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } })
   offline.on('pageerror', (e) => errors.push(e))
   await offline.addInitScript(() => {
     let tick = 0
@@ -78,8 +114,11 @@ try {
   await offline.goto(new URL('../dist/moto-rush.html', import.meta.url).href)
   await offline.click('#start')
   await offline.keyboard.down('s')
+  await offline.waitForFunction(() => document.querySelector('#timer').textContent >= '00:07.50')
+  await offline.screenshot({ path: '/tmp/moto-wall.png' })
   await offline.waitForSelector('#result', { timeout: 25000 })
   assert.match(await offline.innerText('#result'), /新纪录/)
+  assert.match(await offline.innerText('#result'), /绊倒对手 \d+ 次/)
   await offline.click('#continue')
   await offline.waitForSelector('#cue', { timeout: 2500 })
   assert.equal(await offline.isVisible('#result'), false)

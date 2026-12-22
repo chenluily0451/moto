@@ -3,12 +3,15 @@ import { View } from './art'
 
 const el = (id: string) => document.getElementById(id)!
 const view = new View(el('screen') as HTMLCanvasElement)
-new ResizeObserver(() => view.resize()).observe(el('screen'))
 let race = new Race()
 type Phase = 'menu' | 'count' | 'run' | 'paused' | 'help' | 'result'
 let phase: Phase = 'menu',
   previous: Phase = 'menu',
   resume: Phase = 'run'
+new ResizeObserver(() => {
+  view.resize()
+  view.draw(race, race.elapsed, phase === 'menu')
+}).observe(el('screen'))
 let countdown = 0,
   best = 0,
   sound = true
@@ -183,21 +186,31 @@ window.addEventListener('keydown', (e) => {
   steer(e.code)
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
-for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-key]')) {
+const buttons = document.querySelectorAll<HTMLButtonElement>('#touch [data-key]')
+function touchKey(id: number, key?: string) {
+  if (touches.get(id) === key) return
+  if (key) {
+    touches.set(id, key)
+    steer(key)
+  } else touches.delete(id)
+  for (const button of buttons) button.classList.toggle('held', down(button.dataset.key!))
+}
+for (const btn of buttons) {
   btn.onpointerdown = (e) => {
     e.preventDefault()
     btn.setPointerCapture(e.pointerId)
-    const k = btn.dataset.key!
-    touches.set(e.pointerId, k)
-    steer(k)
-    btn.classList.add('held')
+    touchKey(e.pointerId, btn.dataset.key)
+  }
+  btn.onpointermove = (e) => {
+    if (!touches.has(e.pointerId)) return
+    const next = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLButtonElement>('[data-key]')
+    if (next) touchKey(e.pointerId, next.dataset.key)
   }
   btn.onlostpointercapture =
     btn.onpointerup =
     btn.onpointercancel =
       (e) => {
-        touches.delete(e.pointerId)
-        if (!down(btn.dataset.key!)) btn.classList.remove('held')
+        touchKey(e.pointerId)
       }
   btn.oncontextmenu = (e) => e.preventDefault()
 }
@@ -227,6 +240,9 @@ function tick() {
         } catch {}
       }
       el('result').textContent = format(b.time) + (pb ? '  新纪录！' : '')
+      const trips = document.createElement('div')
+      trips.textContent = '绊倒对手 ' + b.trips + ' 次'
+      el('result').append(trips)
       change('result')
       beep(980, 0.6)
     }

@@ -1,6 +1,7 @@
 import { brushes, random, surface } from './pixels'
 import { panorama, islands, palms } from './coast'
-import { Race, ground, hills, items, LAP, LINE, FINISH, clamp } from './race'
+import { Race, chassis, ground, hills, items, LAP, LINE, FINISH, clamp } from './race'
+import { barrierTextures } from './barriers'
 
 const ink = '#11172c'
 const colors = [
@@ -117,6 +118,7 @@ export class View {
   h = 340
   bikes = colors.map((_, i) => sprite(i))
   dirt = dirtTile()
+  textures = barrierTextures()
   sky!: HTMLCanvasElement
   coast!: HTMLCanvasElement
   trees!: HTMLCanvasElement
@@ -219,20 +221,28 @@ export class View {
         if ((x + cam) % 12 < 6) r('#cb6631', x, road + 101 - y, 1, y * 0.6)
       }
     }
+    let warnWall = false
     for (const a of items) {
       const x = a.x - cam,
         y = road + Math.round(a.lane * 24) - Math.round(ground(a.x))
-      if (x < -90 || x > w) continue
+      if (x < -90 || x > w + 60) continue
       if (a.kind === 'mud') {
         d('#9d4930', x + 34, y + 12, 35, 9)
         d('#5b2e30', x + 34, y + 11, 31, 7)
         for (let i = 0; i < 8; i++) r('#a85c38', x + i * 7 + 5, y + 8 + ((i * 7) % 9), 7, 2)
       } else if (a.kind === 'log') {
-        r('#441f23', x, y - 4, 14, 26)
-        r('#864023', x + 2, y - 3, 10, 23)
-        for (let i = 0; i < 4; i++) r('#ffbf3d', x + 2, y + i * 6 - 3, 10, 3)
-        d('#542f30', x + 7, y + 19, 7, 5)
-        d('#ffb333', x + 7, y + 18, 4, 3)
+        c.drawImage(this.textures.low, x - 2, y - 10)
+      } else if (a.kind === 'wall') {
+        warnWall ||= p.target === a.lane && a.x > p.x + 24 && a.x - p.x < Math.max(230, p.speed)
+        r('#9a2836', x - 58, y + 2, 62, 20)
+        for (let i = 0; i < 5; i++) l('#fff3d7', x - 57 + i * 11, y + 18, x - 51 + i * 11, y + 3, 3)
+        c.drawImage(this.textures.wall, x - 4, y - 38)
+        if (Math.floor(t * 4) % 2) {
+          for (const dx of [5, 27]) {
+            d('#ff531947', x + dx, y - 19, 8)
+            d('#ffff98', x + dx, y - 19, 3)
+          }
+        }
       } else {
         r('#106890', x, y + 2, 80, 21)
         r('#00d2f4', x + 2, y + 3, 76, 17)
@@ -246,12 +256,8 @@ export class View {
       const x = Math.round(b.x) - cam
       if (x < -40 || x > w + 40) continue
       const y = road + Math.round(b.lane * 24) + 17
-      const z = y - Math.round(b.y) - 10
+      const z = y - Math.round(chassis(b).height) - 10
       d('#66333288', x, y - Math.round(ground(b.x)), 26, 4)
-      const rear = 16 * Math.sin(b.pitch),
-        span = 16 * Math.cos(b.pitch)
-      const rise = Math.max(0, ground(b.x - span) + rear - b.y, ground(b.x + span) - rear - b.y)
-      const lift = b.airborne ? 0 : rise
       if (b.shield && !b.stun && ((t * 12) | 0) % 2) c.globalAlpha = 0.48
       if (!b.airborne && b.speed > 60) {
         for (let i = 0; i < 10; i++) {
@@ -260,7 +266,7 @@ export class View {
         }
       }
       c.save()
-      c.translate(x, z - Math.round(lift))
+      c.translate(x, z)
       c.rotate(b.stun ? b.stun * 5.7 : -b.pitch)
       if (b.turbo || b.surge) {
         const size = 10 + Math.floor(5 * Math.sin(t * 65))
@@ -278,8 +284,23 @@ export class View {
       }
       c.restore()
       c.globalAlpha = 1
+      if (b.stun > 0.77 && b.event === '被绊倒') {
+        const radius = (1.1 - b.stun) * 85
+        for (let i = 0; i < 9; i++) {
+          const dx = Math.cos(i * 2.4),
+            dy = Math.sin(i * 2.4)
+          l(
+            i % 2 ? '#ff6424' : '#fff78a',
+            x + 16 + dx * radius,
+            z + dy * radius,
+            x + 16 + dx * (radius + 6),
+            z + dy * (radius + 6),
+            2,
+          )
+        }
+      }
       if (!b.id) {
-        const ty = Math.max(15, Math.round(z - 48 - lift + Math.sin(t * 4) * 1.5))
+        const ty = Math.max(15, Math.round(z - 48 + Math.sin(t * 4) * 1.5))
         const label = b.flash ? b.event : '1P',
           width = b.flash ? 50 : 22
         r(ink, x - width / 2, ty - 11, width, 13)
@@ -287,6 +308,11 @@ export class View {
         for (let k = 0; k < 5; k++) r(ink, x - 4 + k, ty + 2 + k, 9 - 2 * k)
         text(label, x, ty - 1, 9, b.flash ? ink : '#fff')
       }
+    }
+    if (warnWall) {
+      r(ink, w / 2 - 52, 12, 104, 25)
+      r('#d51f35', w / 2 - 50, 14, 100, 20)
+      text('高墙 · 请换道', w / 2, 28, 12)
     }
     r('#ffcc76', 0, h - 12, w, 2)
     r('#a04a35', 0, h - 10, w, 10)
