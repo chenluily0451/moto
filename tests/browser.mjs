@@ -1,50 +1,55 @@
 import { chromium } from 'playwright'
+import { PNG } from 'pngjs'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch()
-try {
-  const page = await browser.newPage()
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e))
-  const url = process.argv[2] || 'http://127.0.0.1:5173/'
-  await page.goto(url)
-  await page.waitForSelector('#start')
-  const capture = async (name, w, h) => {
-    if (w) await page.setViewportSize({ width: w, height: h })
-    await page.waitForTimeout(160)
-    await page.screenshot({ path: '/tmp/moto-' + name + '.png' })
-  }
-  await capture('desktop', 1366, 768)
-  const palette = await page.evaluate(() => {
-    const c = document.querySelector('canvas')
-    const data = c.getContext('2d').getImageData(0, c.height - 158, c.width, 146).data
-    const colors = new Set()
-    for (let i = 0; i < data.length; i += 4) colors.add((data[i] << 16) + (data[i + 1] << 8) + data[i + 2])
-    return [...colors]
+
+const browser = await chromium.launch(process.env.MOTO_BROWSER ? { channel: process.env.MOTO_BROWSER } : {})
+const url = process.argv[2] || 'http://127.0.0.1:5173/'
+const errors = []
+const mobileSize = { width: 844, height: 390 }
+async function open(options = {}, target = url, prepare) {
+  const page = await browser.newPage(options)
+  page.on('pageerror', (err) => errors.push(err.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.location().url.slice(0, 128) + ' ' + m.text())
   })
-  for (const color of [0xff3a23, 0x67ee46, 0x297bff, 0xffcd13, 0xe9904a])
-    assert.ok(palette.includes(color), 'Missing color ' + color.toString(16))
-  await capture('mobile', 390, 844)
-  await capture('landscape', 844, 390)
-  await page.setViewportSize({ width: 1280, height: 800 })
+  page.on('response', (r) => {
+    if (!r.ok() && r.status() >= 400) console.error(r.status(), r.url().slice(0, 128))
+  })
+  if (prepare) await prepare(page)
+  await page.goto(target)
+  await page.waitForSelector('#screen[data-renderer=webgl2][data-ready=true]', { timeout: 20000 })
+  return page
+}
+
+async function capture(page, name) {
+  const shot = await page.screenshot({ path: '/tmp/moto-' + name + '.png' })
+  const { data, width, height } = PNG.sync.read(shot)
+  const palette = new Set()
+  for (let i = Math.floor(width * height * 0.25) * 4; i < width * height * 0.78 * 4; i += 28)
+    palette.add((data[i] << 16) + (data[i + 1] << 8) + data[i + 2])
+  assert.ok(palette.size > 900, name + ' appears blank or missing texture detail')
+}
+
+try {
+  const page = await open({ viewport: { width: 1440, height: 840 } })
+  await capture(page, 'desktop')
+  assert.equal(await page.locator('[data-key=KeyA]').count(), 0)
   await page.click('#helpBtn')
   await page.click('#continue')
   await page.click('#start')
-  await page.keyboard.down('a')
-  await page.waitForTimeout(5100)
-  await capture('race')
-  assert.ok(Number(await page.innerText('#speed')) > 0)
+  // No user input should be necessary after the starting lights.
+  await page.waitForFunction(() => Number(document.querySelector('#speed').innerText) > 40)
+  await page.keyboard.down('s')
+  await page.waitForFunction(() => parseFloat(document.querySelector('#heat').style.width) > 10)
+  await page.keyboard.up('s')
+  await capture(page, 'race')
   await page.keyboard.press('Escape')
   assert.equal(await page.innerText('#heading'), '比赛暂停')
   await page.click('#back')
-  assert.equal(await page.isVisible('#menu'), true)
+  assert.ok(await page.isVisible('#menu'))
   await page.close()
-  const mobile = await browser.newPage({
-    hasTouch: true,
-    isMobile: true,
-    viewport: { width: 844, height: 390 },
-  })
-  mobile.on('pageerror', (e) => errors.push(e))
-  await mobile.goto(url)
+
+  const mobile = await open({ hasTouch: true, isMobile: true, viewport: mobileSize })
   for (const [width, height] of [
     [320, 568],
     [390, 844],
@@ -52,78 +57,98 @@ try {
     [844, 390],
   ]) {
     await mobile.setViewportSize({ width, height })
-    await mobile.waitForFunction(() => {
-      const canvas = document.querySelector('#screen')
-      return canvas.getContext('2d').getImageData(canvas.width/2, 0, 1, 1).data[2] > 100
-    })
+    // Allow ResizeObserver and the next WebGL frame to finish before taking a screenshot.
+    await mobile.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    )
     const keys = await mobile
       .locator('[data-key]')
-      .evaluateAll((buttons) => buttons.map((btn) => btn.getBoundingClientRect().toJSON()))
-    for (const key of keys)
+      .evaluateAll((buttons) =>
+        Object.fromEntries(buttons.map((btn) => [btn.dataset.key, btn.getBoundingClientRect().toJSON()])),
+      )
+    for (const key of Object.values(keys))
       assert.ok(
         key.width >= 44 && key.height >= 44 && key.left >= 0 && key.right <= width && key.bottom <= height,
       )
-    for (const i of [0, 4]) {
-      assert.equal(keys[i].x, keys[i + 1].x)
-      assert.ok(keys[i].bottom < keys[i + 1].top)
-    }
-    await mobile.screenshot({ path: '/tmp/moto-layout-' + width + '.png' })
+    assert.equal(keys.ArrowUp.x, keys.ArrowDown.x)
+    assert.ok(keys.ArrowUp.bottom < keys.ArrowDown.top)
+    assert.ok(keys.KeyS.height >= 88 && keys.KeyS.width >= 76 && keys.KeyS.left > keys.ArrowRight.right)
+    assert.equal(await mobile.locator('.drive button').innerText(), '')
+    assert.equal(await mobile.locator('.drive button svg').count(), 1)
+    await capture(mobile, 'layout-' + width)
   }
   await mobile.tap('#start')
   const session = await mobile.context().newCDPSession(mobile)
   const points = await mobile.locator('[data-key]').evaluateAll((buttons) =>
-    buttons.map((btn) => {
-      const { x, y, width, height } = btn.getBoundingClientRect()
-      return { x: x + width / 2, y: y + height / 2 }
-    }),
+    Object.fromEntries(
+      buttons.map((btn) => {
+        const { x, y, width, height } = btn.getBoundingClientRect()
+        return [btn.dataset.key, { x: x + width / 2, y: y + height / 2 }]
+      }),
+    ),
   )
   const touch = (type, ...ids) =>
-    session.send('Input.dispatchTouchEvent', { type, touchPoints: ids.map((id) => ({ ...points[id], id })) })
-  await touch('touchStart', 5)
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: ids.map((key, id) => ({ ...points[key], id })),
+    })
   await mobile.waitForFunction(() => Number(document.querySelector('#speed').innerText) > 40)
-  await touch('touchStart', 5, 2)
-  await mobile.waitForTimeout(250)
+  await touch('touchStart', 'KeyS')
+  await touch('touchStart', 'KeyS', 'ArrowLeft')
+  await mobile.waitForFunction(() => parseFloat(document.querySelector('#heat').style.width) > 3)
   assert.equal(await mobile.locator('.held').count(), 2)
-  await mobile.screenshot({ path: '/tmp/moto-touch.png' })
-  await session.send('Input.dispatchTouchEvent', {
-    type: 'touchMove',
-    touchPoints: [
-      { ...points[4], id: 5 },
-      { ...points[2], id: 2 },
-    ],
-  })
-  await mobile.waitForSelector('[data-key=KeyS].held', { timeout: 2000 })
-  assert.equal(await mobile.locator('[data-key=KeyA].held').count(), 0)
-  await touch('touchMove', 5, 2)
-  await mobile.waitForSelector('[data-key=KeyA].held', { timeout: 2000 })
-  assert.equal(await mobile.locator('[data-key=KeyS].held').count(), 0)
+  await capture(mobile, 'touch')
+  await touch('touchMove', 'KeyS', 'ArrowRight')
+  await mobile.waitForSelector('[data-key=ArrowRight].held', { timeout: 2000 })
   await touch('touchEnd')
-  await mobile.waitForFunction(() => !document.querySelector('.held'))
+  await mobile.waitForFunction(
+    () => !document.querySelector('.held') && parseFloat(document.querySelector('#heat').style.width) === 0,
+  )
   await mobile.close()
-  // Replay an entire race in the offline bundle with a synthetic display clock.
-  const offline = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } })
-  offline.on('pageerror', (e) => errors.push(e))
-  await offline.addInitScript(() => {
-    let tick = 0
-    window.requestAnimationFrame = (callback) =>
-      setTimeout(() => {
-        tick = Math.max(tick + 100, performance.now())
-        callback(tick)
-      }, 1)
-  })
-  await offline.goto(new URL('../dist/moto-rush.html', import.meta.url).href)
+
+  const offline = await open(
+    { hasTouch: true, isMobile: true, viewport: mobileSize },
+    new URL('../dist/moto-rush.html', import.meta.url).href,
+    async (p) => {
+      await p.addInitScript(() => {
+        let tick = 0
+        window.requestAnimationFrame = (callback) =>
+          setTimeout(() => {
+            tick = Math.max(tick + 100, performance.now())
+            callback(tick)
+          }, 1)
+      })
+    },
+  )
   await offline.click('#start')
   await offline.keyboard.down('s')
-  await offline.waitForFunction(() => document.querySelector('#timer').textContent >= '00:07.50')
-  await offline.screenshot({ path: '/tmp/moto-wall.png' })
-  await offline.waitForSelector('#result', { timeout: 25000 })
+  await offline.waitForFunction(() => !document.querySelector('#wallAlert').hidden, undefined, {
+    timeout: 20000,
+  })
+  await capture(offline, 'wall')
+  await offline.waitForSelector('#result', { timeout: 110000 })
   assert.match(await offline.innerText('#result'), /新纪录/)
   assert.match(await offline.innerText('#result'), /绊倒对手 \d+ 次/)
   await offline.click('#continue')
   await offline.waitForSelector('#cue', { timeout: 2500 })
   assert.equal(await offline.isVisible('#result'), false)
+  await offline.close()
+
+  const fallback = await browser.newPage()
+  await fallback.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type === 'webgl2' ? null : get.call(this, type, ...args)
+    }
+  })
+  await fallback.goto(url)
+  await fallback.waitForSelector('#screen[data-renderer=canvas2d]')
+  await fallback.click('#start')
+  await fallback.waitForFunction(() => Number(document.querySelector('#speed').innerText) > 10)
   assert.deepEqual(errors, [])
-  console.log('Browser checks passed')
+  console.log(
+    'Browser checks passed: WebGL 3D, automatic drive, boost, multi-touch, four phone layouts, offline finish and Canvas fallback',
+  )
 } finally {
   await browser.close()
 }

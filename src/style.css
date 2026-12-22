@@ -362,7 +362,30 @@ article .primary {
     margin-left: auto;
   }
   #touch .drive button {
-    width: clamp(78px, 22vw, 150px);
+    width: clamp(76px, 25vw, 185px);
+    height: clamp(88px, 15dvh, 136px);
+    border-radius: 22px;
+    background: linear-gradient(160deg, #ff911e, #ff4517 62%, #de240c);
+    border: 2px solid #ff9e5b;
+    box-shadow:
+      0 4px #93240b,
+      inset 0 -5px #be2d19,
+      inset 0 3px #ffba62;
+  }
+  #touch .drive svg {
+    width: 68%;
+    height: 74%;
+    stroke: none;
+    transform: skew(-9deg);
+    filter: drop-shadow(0 3px 1px #a71d1280);
+  }
+  #touch .drive button.held {
+    box-shadow:
+      inset 0 0 16px #ffc52d,
+      0 0 18px #ff591894;
+  }
+  #touch .drive button.held svg {
+    transform: skew(-9deg) scale(1.12);
   }
   #touch .lanes button {
     font-size: 26px;
@@ -380,15 +403,6 @@ article .primary {
     font-weight: 750;
     box-shadow: 0 3px #435575;
     border: 1px solid #465a7a;
-  }
-  #touch [data-key='KeyA'] {
-    background: #ffcc25;
-    color: #101729;
-    box-shadow: 0 3px #d9840d;
-  }
-  #touch [data-key='KeyS'] {
-    background: #eb4926;
-    box-shadow: 0 3px #a82b23;
   }
   #touch button.held {
     translate: 0 3px;
@@ -518,13 +532,85 @@ article .primary {
   .track i {
     display: none;
   }
-  .track b, .best strong, #stats {
+  .track b,
+  .best strong,
+  #stats {
     white-space: nowrap;
   }
-  .tools, #stats {
+  .tools,
+  #stats {
     gap: 3px;
   }
   #stats {
     font-size: 12px;
+  }
+}
+
+canvas[data-renderer='webgl2'] {
+  image-rendering: auto;
+}
+#wallAlert,
+#riderTag {
+  position: absolute;
+  pointer-events: none;
+  color: #fff;
+  text-align: center;
+  background: #f63816;
+  font: 900 clamp(11px, 1.1vw, 17px) system-ui;
+  border: 2px solid #fff;
+  border-radius: 5px;
+  padding: 1px 8px;
+  filter: drop-shadow(0 2px 2px #10152877);
+}
+#wallAlert {
+  top: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  background: #d41720;
+}
+#riderTag {
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  font-style: italic;
+}
+#riderTag::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 5px);
+  border: 5px solid transparent;
+  border-top: 7px solid white;
+}
+#riderTag.event {
+  background: #ffc62e;
+  color: #15192b;
+}
+@media (max-width: 370px) {
+  #touch,
+  #touch div {
+    gap: 5px;
+  }
+  #touch button {
+    width: 18vw;
+  }
+  #wallAlert {
+    left: 70%;
+  }
+}
+/* Blend the top of the panorama into open sky on tall phones. */
+@media (max-aspect-ratio: 1/1) {
+  main:has(canvas[data-renderer='webgl2'])::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: max(0px, calc(100cqh - 65cqw));
+    background: linear-gradient(180deg, #076bc3, #1676d5 74%, transparent 100%);
+    pointer-events: none;
+    z-index: -1;
+  }
+  canvas[data-renderer='webgl2'] {
+    position: relative;
+    z-index: -2;
   }
 }

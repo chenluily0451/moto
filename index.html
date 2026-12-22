@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#101727" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23fa4720'/%3E%3Cpath fill='white' d='M4 7h7l7 9-7 9H4l7-9zm11 0h7l7 9-7 9h-7l7-9z'/%3E%3C/svg%3E"
+    />
     <title>Moto Rush · 越野摩托</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -58,6 +62,8 @@
     </header>
     <main>
       <canvas id="screen" aria-label="海岸环线越野摩托比赛"></canvas>
+      <div id="riderTag" hidden>1P</div>
+      <div id="wallAlert" hidden>高墙 · 请换道</div>
       <section id="menu">
         <svg id="title" role="img" aria-label="Moto Rush" viewBox="0 0 415 86">
           <defs>
@@ -118,7 +124,10 @@
         <article>
           <h1 id="heading"></h1>
           <div id="tips" hidden>
-            <p><b>油门与涡轮</b>　按住 A 加速，按 S 冲刺。过热会失去动力，经过蓝色箭头可以降温。</p>
+            <p>
+              <b>自动行驶</b>　起跑后自动向前。按住火焰键或 S
+              冲刺，松开恢复普通速度。过热会失去动力，经过蓝色箭头可以降温。
+            </p>
             <p>
               <b>飞跃与落地</b>　上坡前按 ← 抬头，腾空后按 →
               压头。让两轮顺着坡面着地，获得短暂加速。车身倾斜过大会摔车。
@@ -134,7 +143,7 @@
     </main>
     <footer>
       <div class="keys">
-        <span><kbd>A</kbd>油门</span><span><kbd>S</kbd>涡轮加速</span>
+        <span><kbd>S</kbd>涡轮加速</span>
         <em></em>
         <span><kbd>←</kbd>抬头</span><span><kbd>→</kbd>压头</span><span><kbd>↑</kbd><kbd>↓</kbd>换道</span>
         <em></em><span><kbd>Esc</kbd>暂停</span>
@@ -147,7 +156,17 @@
         <div class="lean">
           <button data-key="ArrowLeft">抬头</button><button data-key="ArrowRight">压头</button>
         </div>
-        <div class="drive"><button data-key="KeyS">加速</button><button data-key="KeyA">油门</button></div>
+        <div class="drive">
+          <button data-key="KeyS" aria-label="按住涡轮加速" title="按住涡轮加速">
+            <svg viewBox="0 0 64 60" aria-hidden="true">
+              <path
+                fill="#fff7cc"
+                d="M30 56C15 56 8 48 10 36c1-7 5-12 5-17 5 3 7 7 8 10C30 18 24 10 26 2c12 6 20 15 20 26 4-3 5-7 6-10 7 9 6 24-1 31-5 5-12 7-21 7Z"
+              />
+              <path fill="#fc5021" d="M28 52c-7-4-7-11-4-16l4 4c6-6 7-12 7-17 9 9 13 20 4 28l-1-10-8 11Z" />
+            </svg>
+          </button>
+        </div>
       </div>
     </footer>
     <script type="module" src="/src/main.ts"></script>

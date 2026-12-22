@@ -1,8 +1,12 @@
 import { Race, STEP, LINE, LAP, neutral } from './race.ts'
 import { View } from './art'
+import { RaceView } from './scene'
 
 const el = (id: string) => document.getElementById(id)!
-const view = new View(el('screen') as HTMLCanvasElement)
+const canvas = el('screen') as HTMLCanvasElement
+const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' })
+const view = gl ? new RaceView(canvas, gl) : new View(canvas)
+if (!gl) canvas.dataset.renderer = 'canvas2d'
 let race = new Race()
 type Phase = 'menu' | 'count' | 'run' | 'paused' | 'help' | 'result'
 let phase: Phase = 'menu',
@@ -78,7 +82,7 @@ function clear() {
 }
 function input() {
   const c = neutral()
-  c.gas = down('KeyA')
+  c.gas = true
   c.turbo = down('KeyS')
   c.lean = Number(down('ArrowLeft')) - Number(down('ArrowRight'))
   repeat -= STEP
@@ -166,11 +170,7 @@ el('fullscreen').onclick = async () => {
 window.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return
   if (e.code === 'Enter' && e.target instanceof HTMLButtonElement) return
-  if (
-    !['KeyA', 'KeyS', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', 'Space'].includes(
-      e.code,
-    )
-  )
+  if (!['KeyS', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', 'Space'].includes(e.code))
     return
   e.preventDefault()
   if (e.repeat) return
