@@ -391,8 +391,40 @@ article .primary {
     font-size: 26px;
     line-height: 1;
   }
+  #touch .lean {
+    align-self: stretch;
+    flex: 1;
+    max-width: 224px;
+  }
   #touch .lean button {
-    height: clamp(60px, 10dvh, 82px);
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border-radius: 16px;
+    background: linear-gradient(#394e72, #233352);
+    border-color: #617aa3;
+    box-shadow: inset 0 2px #ffffff1a, 0 3px #17223b;
+  }
+  #touch .lean svg {
+    width: 88%;
+    height: 80%;
+    stroke: #fff;
+    pointer-events: none;
+  }
+  #touch .lean svg > path {
+    stroke: #ffcd38;
+    stroke-width: 6;
+  }
+  #touch .lean button.held {
+    translate: none;
+    background: #175cc6;
+    border-color: #8cdcff;
+    box-shadow: inset 0 0 14px #3db5ff, 0 0 10px #2d93ff70;
+    filter: none;
+  }
+  #touch .lean button.held svg {
+    transform: translateY(2px) scale(0.94);
   }
   #touch button {
     height: clamp(44px, 7dvh, 64px);

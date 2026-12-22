@@ -52,7 +52,9 @@ try {
   const mobile = await open({ hasTouch: true, isMobile: true, viewport: mobileSize })
   for (const [width, height] of [
     [320, 568],
+    [360, 800],
     [390, 844],
+    [568, 320],
     [667, 320],
     [844, 390],
   ]) {
@@ -72,6 +74,20 @@ try {
       )
     assert.equal(keys.ArrowUp.x, keys.ArrowDown.x)
     assert.ok(keys.ArrowUp.bottom < keys.ArrowDown.top)
+    for (const [key, label] of [
+      ['ArrowLeft', '抬头'],
+      ['ArrowRight', '压头'],
+    ]) {
+      const button = mobile.getByRole('button', { name: label, exact: true })
+      assert.equal(await button.getAttribute('data-key'), key)
+      assert.equal(await button.innerText(), '')
+      assert.equal(await button.locator('svg use[href="#dirt-bike"]').count(), 1)
+      assert.ok(
+        keys[key].width >= 70 && keys[key].height >= keys.ArrowDown.bottom - keys.ArrowUp.top,
+        JSON.stringify(keys[key]),
+      )
+    }
+    assert.ok(keys.ArrowLeft.right + 5 <= keys.ArrowRight.left)
     assert.ok(keys.KeyS.height >= 88 && keys.KeyS.width >= 76 && keys.KeyS.left > keys.ArrowRight.right)
     assert.equal(await mobile.locator('.drive button').innerText(), '')
     assert.equal(await mobile.locator('.drive button svg').count(), 1)
@@ -98,6 +114,10 @@ try {
   await mobile.waitForFunction(() => parseFloat(document.querySelector('#heat').style.width) > 3)
   assert.equal(await mobile.locator('.held').count(), 2)
   await capture(mobile, 'touch')
+  points.gap = { x: (points.ArrowLeft.x + points.ArrowRight.x) / 2, y: points.ArrowLeft.y }
+  await touch('touchMove', 'KeyS', 'gap')
+  await mobile.waitForSelector('[data-key=ArrowLeft].held', { state: 'detached', timeout: 2000 })
+  assert.equal(await mobile.locator('[data-key=KeyS].held').count(), 1)
   await touch('touchMove', 'KeyS', 'ArrowRight')
   await mobile.waitForSelector('[data-key=ArrowRight].held', { timeout: 2000 })
   await touch('touchEnd')
@@ -149,7 +169,7 @@ try {
   await fallback.waitForFunction(() => Number(document.querySelector('#speed').innerText) > 10)
   assert.deepEqual(errors, [])
   console.log(
-    'Browser checks passed: WebGL 3D, automatic drive, boost, multi-touch, four phone layouts, offline finish and Canvas fallback',
+    'Browser checks passed: WebGL 3D, automatic drive, boost, multi-touch, six phone layouts, offline finish and Canvas fallback',
   )
 } finally {
   await browser.close()

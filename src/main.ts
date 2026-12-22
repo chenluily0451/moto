@@ -220,9 +220,10 @@ for (const btn of buttons) {
     touchKey(e.pointerId, btn.dataset.key)
   }
   btn.onpointermove = (e) => {
-    if (!touches.has(e.pointerId)) return
+    // Keep tracking a captured finger even when it crosses the gap between two buttons.
+    if (!btn.hasPointerCapture(e.pointerId)) return
     const next = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLButtonElement>('[data-key]')
-    if (next) touchKey(e.pointerId, next.dataset.key)
+    touchKey(e.pointerId, next?.dataset.key)
   }
   btn.onlostpointercapture =
     btn.onpointerup =

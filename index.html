@@ -34,6 +34,17 @@
         <path d="M9.2 9a3 3 0 1 1 4.3 2.8Q12 12.4 12 14m0 3v.15" />
       </symbol>
       <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14" /></symbol>
+      <g id="dirt-bike" stroke-width="4">
+        <circle cx="-19" cy="0" r="9" />
+        <circle cx="19" cy="0" r="9" />
+        <path d="M-19 0h18l11-16M19 0 8-23H2" stroke-width="3.5" />
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M-28-18l19 3 8-5 10 2-4 10-5 5h-8l-7-9-11-2zM13-17l11 1 5 4-14-1z"
+        />
+        <circle cx="-3" cy="-4" r="5" fill="currentColor" stroke="none" />
+      </g>
     </svg>
     <header>
       <div class="track">
@@ -154,7 +165,18 @@
           ><button data-key="ArrowDown" aria-label="向下换道">↓</button>
         </div>
         <div class="lean">
-          <button data-key="ArrowLeft">抬头</button><button data-key="ArrowRight">压头</button>
+          <button data-key="ArrowLeft" aria-label="抬头">
+            <svg viewBox="0 0 88 68" aria-hidden="true">
+              <use href="#dirt-bike" transform="translate(36 41) rotate(-33)" />
+              <path d="M73 35V10m-10 10L73 10l10 10" />
+            </svg>
+          </button>
+          <button data-key="ArrowRight" aria-label="压头">
+            <svg viewBox="0 0 88 68" aria-hidden="true">
+              <use href="#dirt-bike" transform="translate(30 41) rotate(33)" />
+              <path d="M73 32v25M63 47l10 10 10-10" />
+            </svg>
+          </button>
         </div>
         <div class="drive">
           <button data-key="KeyS" aria-label="按住涡轮加速" title="按住涡轮加速">
