@@ -1,0 +1,19 @@
+standalone.mjs
+  s_b382bd068a707d::t_5b1606fd535674 3-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a4d99d20e624aa217fc5715251c0e3305098023",
+  "prompts": {},
+  "sessions": {
+    "s_b382bd068a707d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29ca8-4ee9-71e2-b1d7-971d54244ab1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "chenlu <lu.chen@atrenew.com>"
+    }
+  }
+}
