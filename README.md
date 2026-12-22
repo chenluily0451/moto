@@ -13,6 +13,12 @@ npm run dev
 
 运行 `npm run build` 生成静态站点。用浏览器直接打开 `dist/moto-rush.html` 可以离线游玩。
 
+## 自动部署
+
+Cloudflare Pages 项目 `moto-rush-game` 跟踪 GitHub 的 `main` 分支。每次推送后执行 `npm test && npm run build`，成功后发布 `dist`。其他分支不生成预览站点。
+
+[在线试玩](https://moto-rush-game.pages.dev/) · [查看线上提交号](https://moto-rush-game.pages.dev/version.txt)
+
 ## 操作
 
 按 A 给油，S 涡轮加速，↑ ↓ 换道，Esc 暂停。触屏支持多指同时按键。
