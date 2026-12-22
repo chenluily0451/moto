@@ -1,0 +1,27 @@
+index.html
+  s_b382bd068a707d::t_a200162302abbf 37-47,168-179
+tests/browser.mjs
+  s_b382bd068a707d::t_d89c2f9a07149c 77-80,85-88
+  s_b382bd068a707d::t_16ca8c2d1f9573 55,57,81-84,89-90,117-120,172
+src/style.css
+  s_b382bd068a707d::t_16ad374bd6dd7b 394-398,400-427
+src/main.ts
+  s_b382bd068a707d::t_733b73517cb9f6 223-224
+  s_b382bd068a707d::t_5ff4ef87f55943 226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f12378bca1a449b3796625904dd8b94e7f58a3a6",
+  "prompts": {},
+  "sessions": {
+    "s_b382bd068a707d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29ca8-4ee9-71e2-b1d7-971d54244ab1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "chenlu <lu.chen@atrenew.com>"
+    }
+  }
+}
