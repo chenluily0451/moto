@@ -1,3 +1,4 @@
+import { fallPose } from './fall'
 import { brushes, random, surface } from './pixels'
 import { panorama, islands, palms } from './coast'
 import { Race, chassis, ground, hills, items, LAP, LINE, FINISH, clamp } from './race'
@@ -253,11 +254,15 @@ export class View {
       }
     }
     for (const b of [...race.bikes].sort((a, b) => a.lane - b.lane)) {
-      const x = Math.round(b.x) - cam
+      const fall = fallPose(b)
+      const x = Math.round(fall?.x ?? b.x) - cam
       if (x < -40 || x > w + 40) continue
-      const y = road + Math.round(b.lane * 24) + 17
-      const z = y - Math.round(chassis(b).height) - 10
-      d('#66333288', x, y - Math.round(ground(b.x)), 26, 4)
+      const y = road + Math.round((fall?.lane ?? b.lane) * 24) + 17
+      const height = fall
+        ? Math.max(fall.height, ground(fall.x) + 10 + 16 * Math.abs(Math.sin(fall.pitch)))
+        : chassis(b).height + 10
+      const z = y - Math.round(height)
+      d('#66333288', x, y - Math.round(ground(fall?.x ?? b.x)), 26, 4)
       if (b.shield && !b.stun && ((t * 12) | 0) % 2) c.globalAlpha = 0.48
       if (!b.airborne && b.speed > 60) {
         for (let i = 0; i < 10; i++) {
@@ -267,7 +272,7 @@ export class View {
       }
       c.save()
       c.translate(x, z)
-      c.rotate(b.stun ? b.stun * 5.7 : -b.pitch)
+      c.rotate(-(fall?.pitch ?? b.pitch))
       if (b.turbo || b.surge) {
         const size = 10 + Math.floor(5 * Math.sin(t * 65))
         r('#ff551d', -26 - size, -15, size, 4)

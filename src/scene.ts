@@ -1,3 +1,4 @@
+import { fallPose } from './fall'
 import { particles } from './dust'
 import * as T from 'three'
 import { Race, clamp, chassis, ground, items, slope } from './race'
@@ -135,30 +136,35 @@ export class RaceView {
     this.light.position.set(p.x - 340, 570, -298)
     this.light.target.position.x = p.x + 75
     this.track(left, this.w)
+    const falls = race.bikes.map(fallPose)
     for (const b of race.bikes) {
       const v = this.riders[b.id],
-        z = laneZ(b.lane)
-      const visible = b.x > left - 55 && b.x < left + this.w + 55
-      v.pose(b, z, t, visible)
-      const y = ground(b.x)
+        fall = falls[b.id],
+        x = fall?.x ?? b.x,
+        z = laneZ(fall?.lane ?? b.lane)
+      const visible = x > left - 110 && x < left + this.w + 110
+      v.pose(b, z, t, visible, fall)
+      const y = ground(x)
       v.shadow.visible = visible
       if (visible) {
-        v.shadow.position.set(b.x, y + 0.38, z)
-        v.shadow.rotation.z = slope(b.x)
-        v.shadow.material.opacity = 0.72 / (1 + Math.max(0, b.y - y) * 0.11)
+        v.shadow.position.set(x, y + 0.38, z)
+        v.shadow.rotation.z = slope(x)
+        v.shadow.material.opacity = 0.72 / (1 + Math.max(0, (fall ? fall.height - 10 : b.y) - y) * 0.11)
       }
     }
-    const high = chassis(p).height + 55
+    const f = falls[0]
+    const high = f ? Math.max(f.ry + 32, f.height + 35) : chassis(p).height + 55
     tag.hidden = false
     tag.classList.toggle('event', !!p.flash)
     const label = p.flash ? p.event : '1P'
     if (tag.textContent !== label) tag.textContent = label
-    tag.style.left = (playerX / this.w) * 100 + '%'
-    tag.style.top = clamp(((this.h - 59 - high * vertical + laneZ(p.lane) * tilt) / this.h) * 100, 13, 95) + '%'
+    tag.style.left = (((f ? (f.x + f.rx) / 2 : p.x) - left) / this.w) * 100 + '%'
+    tag.style.top =
+      clamp(((this.h - 59 - high * vertical + laneZ(f?.lane ?? p.lane) * tilt) / this.h) * 100, 13, 95) + '%'
     warning.hidden = !items.some(
       (a) => a.kind === 'wall' && p.target === a.lane && a.x > p.x + 24 && a.x - p.x < Math.max(230, p.speed),
     )
-    this.plume(race)
+    this.plume(race, falls)
     this.renderer.render(this.scene, this.camera)
   }
 }

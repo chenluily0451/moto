@@ -53,6 +53,24 @@ function beep(f: number, d = 0.12) {
   o.start()
   o.stop(ac.currentTime + d)
 }
+function crashSound(speed: number) {
+  if (!ac || !sound) return
+  const noise = ac.createBuffer(1, Math.round(ac.sampleRate * 0.52), ac.sampleRate)
+  const data = noise.getChannelData(0)
+  const strength = Math.min(1, 0.35 + speed / 380)
+  for (let i = 0; i < data.length; i++) {
+    const t = i / ac.sampleRate
+    // Short impact, then a quieter scrape as the chassis touches down.
+    const envelope = Math.exp(-35 * t) + (t > 0.3 ? 0.28 * Math.exp(-14 * (t - 0.3)) : 0)
+    data[i] = strength * envelope * ((Math.random() - 0.5) * 0.46 + 0.1 * Math.sin(t * 440))
+  }
+  const source = ac.createBufferSource()
+  const filter = ac.createBiquadFilter()
+  filter.frequency.value = 1800
+  source.buffer = noise
+  source.connect(filter).connect(ac.destination)
+  source.start()
+}
 function engine() {
   if (!ac) return
   const b = race.player
@@ -228,9 +246,11 @@ function tick() {
     } else if (n !== Math.ceil(countdown)) beep(490)
   } else if (phase === 'run') {
     const b = race.player,
-      flash = b.flash
+      flash = b.flash,
+      impact = b.impact
     race.tick(input())
-    if (b.flash > flash && b.event !== '泥地') beep(b.stun ? 80 : b.surge ? 880 : 330)
+    if (b.impact && b.impact !== impact) crashSound(b.impact.speed)
+    else if (b.flash > flash && b.event !== '泥地') beep(b.surge ? 880 : 330)
     if (b.time) {
       const pb = !best || b.time < best
       if (pb) {

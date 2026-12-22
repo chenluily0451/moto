@@ -1,5 +1,15 @@
 // World units are track pixels and seconds. Positive pitch and height point up.
 export const STEP = 1 / 120
+export const RECOVERY = 1.1
+export type Impact = {
+  kind: 'front' | 'back' | 'wall' | 'trip'
+  x: number
+  height: number
+  lane: number
+  speed: number
+  pitch: number
+  vy: number
+}
 export const LAP = 7200,
   FINISH = LAP * 2,
   LINE = 126
@@ -73,6 +83,7 @@ export class Bike {
   heat = 0
   hot = 0
   stun = 0
+  impact?: Impact
   shield = 0
   surge = 0
   turbo = false
@@ -95,16 +106,25 @@ export class Bike {
     this.event = s
     this.flash = 0.75
   }
-  crash(reason = '摔车') {
+  crash(kind: Impact['kind'] = 'front') {
     if (this.shield > 0 || this.time) return
+    this.impact = {
+      kind,
+      x: this.x,
+      height: chassis(this).height + 10,
+      lane: this.lane,
+      speed: this.speed,
+      pitch: this.pitch,
+      vy: this.vy,
+    }
     this.speed *= 0.28
-    this.stun = 1.1
+    this.stun = RECOVERY
     this.shield = 2.4
     this.surge = 0
     this.wheelie = 0
     this.pendingShift = this.bump = 0
     this.turbo = false
-    this.say(reason)
+    this.say(kind === 'trip' ? '被绊倒' : kind === 'wall' ? '撞墙' : '摔车')
   }
 }
 
@@ -151,6 +171,7 @@ function drive(b: Bike, pack: Bike[], t: number): Controls {
 function move(b: Bike, c: Controls) {
   const dt = STEP
   for (const k of ['stun', 'shield', 'surge', 'flash', 'hot'] as const) b[k] = Math.max(0, b[k] - dt)
+  if (!b.stun) b.impact = undefined
   if (b.stun > 0 || b.time) c = neutral()
   if (c.shift) b.pendingShift = Math.sign(c.shift)
   if (b.pendingShift && !b.airborne && Math.abs(b.target - b.lane) < 0.35) {
@@ -183,7 +204,7 @@ function move(b: Bike, c: Controls) {
     b.wheelie = lift > 0.9 ? b.wheelie + dt : 0
     const target = grade + lift * (0.69 + Math.max(0, b.wheelie - 0.85) * 1.2)
     b.pitch += clamp(target - b.pitch, -dt * 3.9, dt * 3.9)
-    if (b.pitch > 1.39) b.crash()
+    if (b.pitch > 1.39) b.crash('back')
     if (floor > prev) {
       // Pre-load a climb with a wheelie to carry speed over its lip.
       const mismatch = grade - b.pitch
@@ -206,9 +227,8 @@ function move(b: Bike, c: Controls) {
     if (b.y <= floor) {
       b.airborne = false
       b.y = floor
-      b.vy = 0
       const err = Math.abs(b.pitch - slope(b.x))
-      if (err > 0.88) b.crash()
+      if (err > 0.88) b.crash(b.pitch > slope(b.x) ? 'back' : 'front')
       else if (err < 0.2 && b.adjusted && !b.stun) {
         b.speed = Math.min(365, b.speed + 46)
         b.surge = 0.58
@@ -217,6 +237,7 @@ function move(b: Bike, c: Controls) {
         b.speed *= 1 - 0.41 * err
         b.say('落地减速')
       }
+      b.vy = 0
       b.pitch = slope(b.x)
     }
   }
@@ -226,12 +247,12 @@ function move(b: Bike, c: Controls) {
     if (a.lane !== Math.round(b.lane) || b.x > a.x + a.size || b.stun) continue
     if (a.kind === 'wall') {
       // A hard barrier stops the bike. Recover on the adjacent lane, even during respawn protection.
+      b.crash('wall')
       b.speed = 0
       b.x = a.x - 24
       b.airborne = false
       b.y = ground(b.x)
       b.vy = 0
-      b.crash('撞墙')
       b.target = a.lane + (a.lane < 2 ? 1 : -1)
       continue
     }
@@ -270,7 +291,7 @@ function wheelContact(trailer: Bike, leader: Bike) {
   const dx = gap - front.span - rear.span
   const dy = front.height + front.rise - (rear.height - rear.rise)
   if (dx * dx + dy * dy >= 20 * 20) return
-  trailer.crash('被绊倒')
+  trailer.crash('trip')
   leader.trips++
   leader.say('绊倒对手')
 }

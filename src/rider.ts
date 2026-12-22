@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Parts, alloy, graphite, rubber, gold, white, paint, matte, metal } from './model'
-import { Bike, chassis } from './race'
+import { Bike, chassis, ground } from './race'
+import type { fallPose } from './fall'
 
 const colors = [0xff2415, 0x68ec0b, 0x1173ff, 0xffbb00]
 const tau = 2 * Math.PI
@@ -162,17 +163,25 @@ function motorcycle(parent: T.Group, color: number) {
 
 function rider(parent: T.Group, color: number) {
   const g = new Parts()
+  const legs = []
   for (const side of [-1, 1]) {
     const z = side * 3.6
     g.rod(rubber, [-7, 14, z * 0.63], [0.3, 9, z], 2.8, matte, 2.3)
     g.rod(color, [-7, 14.8, z * 0.85], [0, 10.1, z], 2.45, matte, 1.9)
     g.rod(white, [-6, 14.6, z * 1.5], [-1, 11.4, z * 1.45], 0.48)
     g.ball(graphite, [0.35, 9, z], [2.25, 2.3, 2.15])
+    const thigh = g.build(parent)
+    thigh.position.set(-7.9, 15.2, 0)
+    for (const mesh of thigh.children) mesh.position.set(7.9, -15.2, 0)
     g.rod(rubber, [0.1, 8.8, z], [-4.3, 1, z], 2.1, matte, 1.4)
     g.rod(white, [-1.6, 6, z], [-4.3, 0.6, z], 1.85, paint, 1.46)
     g.rod(graphite, [-2.4, 4.8, z], [-2.8, 4, z], 1.92)
     g.ball(white, [-2.65, 0.25, z], [3.15, 1.38, 1.72], paint)
     g.box(rubber, [-2.85, -0.94, z], [6, 0.68, 3])
+    const shin = g.build(thigh)
+    shin.position.set(8.25, -6.2, 0)
+    for (const mesh of shin.children) mesh.position.set(-0.35, -9, 0)
+    legs.push({ thigh, shin, side })
   }
   g.ball(graphite, [-7.8, 15, 0], [4.3, 3.2, 4.5])
   g.build(parent)
@@ -236,7 +245,7 @@ function rider(parent: T.Group, color: number) {
     const lower = g.build(parent)
     arms.push({ upper, lower, z })
   }
-  return { torso, arms }
+  return { torso, arms, legs }
 }
 
 export function racer(scene: T.Scene, id: number) {
@@ -248,28 +257,63 @@ export function racer(scene: T.Scene, id: number) {
   const suspension = new T.Group()
   root.add(suspension)
   motorcycle(suspension, color)
-  const { torso, arms } = rider(suspension, color)
+  const body = new T.Group(),
+    suit = new T.Group()
+  scene.add(body)
+  body.add(suit)
+  suit.position.set(7.9, -15.2, 0)
+  const { torso, arms, legs } = rider(suit, color)
+  const hip = new T.Vector3(),
+    probe = new T.Vector3()
   const fire = new T.Mesh(new T.ConeGeometry(1.55, 1, 8), new T.MeshBasicMaterial({ color: 0xffa326 }))
   fire.rotation.z = Math.PI / 2
   suspension.add(fire)
-  return (bike: Bike, z: number, t: number, visible: boolean) => {
+  return (bike: Bike, z: number, t: number, visible: boolean, fall: ReturnType<typeof fallPose>) => {
     root.visible = visible && !(bike.shield && !bike.stun && Math.floor(t * 14) % 3 === 0)
+    body.visible = root.visible
     if (!root.visible) return
-    const y = chassis(bike).height
-    root.position.set(bike.x, y + 10, z)
-    root.rotation.z = bike.stun ? -bike.stun * 5.7 : bike.pitch
-    const bob = Math.sin(t * 19 + id) * Math.min(0.5, 0.08 + bike.speed / 750)
+    const free = fall?.release ?? 0
+    const age = fall?.t ?? 0
+    root.position.set(fall?.x ?? bike.x, fall?.height ?? chassis(bike).height + 10, z)
+    root.rotation.set(-(fall?.roll ?? 0), 0, fall?.pitch ?? bike.pitch, 'ZXY')
+    const bob = (1 - free) * Math.sin(t * 19 + id) * Math.min(0.5, 0.08 + bike.speed / 750)
     suspension.position.y = bob
     for (let i = 0; i < 2; i++) {
       wheels[i].position.x = i ? 16 : -16
-      wheels[i].rotation.z = -bike.x / 10
+      wheels[i].rotation.z = -(bike.impact?.x ?? bike.x) / 10 - (fall?.spin ?? 0) * (i ? 0.61 : 1)
     }
-    torso.rotation.z = -0.055 - 0.16 * Math.min(1, bike.speed / 315) - bike.pitch * 0.22 + bob * 0.04
+    // Use the hip as the rider's pivot. The seated pose and the detached body share the same rig.
+    hip
+      .set(-7.9, 15.2 + bob, 0)
+      .applyQuaternion(root.quaternion)
+      .add(root.position)
+    body.position.set(fall?.rx ?? hip.x, fall?.ry ?? hip.y, z + 16 * free)
+    body.rotation.set(0, -1.17 * free * Math.min(1, age * 2.6), fall?.angle ?? bike.pitch, 'ZYX')
+    const brace = Math.sin(Math.min(1, age / 0.46) * Math.PI)
+    const lean = -0.055 - 0.16 * Math.min(1, bike.speed / 315) - bike.pitch * 0.22 + bob * 0.04
+    torso.rotation.z = lean * (1 - free) + (0.47 - 0.48 * brace) * free
+    if (fall) body.updateMatrixWorld()
+    const support = (part: T.Object3D, x: number, y: number, z: number, radius: number) => {
+      probe.set(x, y, z).applyMatrix4(part.matrixWorld)
+      return ground(probe.x) + radius - probe.y
+    }
+    let lift = fall ? support(torso, 10, 16.8, 0, 5.6) : 0
+    for (const { thigh, shin, side } of legs) {
+      thigh.rotation.z = (-0.73 + side * 0.26 + 0.38 * brace) * free
+      shin.rotation.z = (0.94 - 0.48 * brace - side * 0.22) * free
+      if (fall) {
+        thigh.updateMatrixWorld()
+        lift = Math.max(lift, support(shin, -3, 0.3, 3.6 * side, 2.1), support(thigh, 0.35, 9, 3.6 * side, 2.3))
+      }
+    }
     const shoulder = new T.Vector3(5.7, 9.7, 0).applyQuaternion(torso.quaternion).add(torso.position)
     for (const { upper, lower, z } of arms) {
-      const dx = 7 - shoulder.x,
-        dy = 20 - shoulder.y
-      const distance = Math.hypot(dx, dy)
+      const reach = 0.44 - 1.7 * Math.min(1, age * 2.4) + Math.sign(z) * 0.43
+      const handX = 7 + free * (shoulder.x + 11 * Math.cos(reach) - 7)
+      const handY = 20 + free * (shoulder.y + 11 * Math.sin(reach) - 20)
+      const dx = handX - shoulder.x,
+        dy = handY - shoulder.y
+      const distance = Math.max(0.01, Math.hypot(dx, dy))
       const bend = Math.sqrt(Math.max(0, 6.7 ** 2 - distance ** 2 / 4))
       const ex = shoulder.x + dx * 0.5 + (dy / distance) * bend,
         ey = shoulder.y + dy * 0.5 - (dx / distance) * bend
@@ -277,9 +321,14 @@ export function racer(scene: T.Scene, id: number) {
       upper.rotation.z = Math.atan2(ey - shoulder.y, ex - shoulder.x)
       upper.scale.x = Math.hypot(ey - shoulder.y, ex - shoulder.x)
       lower.position.set(ex, ey, z)
-      lower.rotation.z = Math.atan2(20 - ey, 7 - ex)
-      lower.scale.x = Math.hypot(20 - ey, 7 - ex)
+      lower.rotation.z = Math.atan2(handY - ey, handX - ex)
+      lower.scale.x = Math.hypot(handY - ey, handX - ex)
+      if (fall) {
+        lower.updateMatrixWorld()
+        lift = Math.max(lift, support(lower, 1, 0, 0, 1.5), support(lower, 0, 0, 0, 1.6))
+      }
     }
+    body.position.y += Math.max(0, lift)
     fire.visible = bike.turbo || bike.surge > 0
     fire.scale.y = 11 + Math.sin(t * 70) * 4
     fire.position.set(-22 - fire.scale.y / 2, 12, 2)

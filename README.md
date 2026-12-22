@@ -32,6 +32,7 @@ Cloudflare Pages 项目 `moto-rush-game` 跟踪 GitHub 的 `main` 分支。每�
 ## 渲染与素材
 
 - `src/scene.ts` 使用正交相机、方向光、阴影贴图和自适应分辨率。设备不支持 WebGL 2 时使用原有的 Canvas 2D 视图。
+- `src/fall.ts` 根据撞击速度、俯仰角和坡度分别计算摩托和车手的滑行、反弹与复位。3D 车手松把后独立运动，2D 兼容模式保留整车精灵。摔车后 1.1 秒恢复控制。
 - `src/model.ts` 和 `src/rider.ts` 在本地生成车辆和车手网格，车轮、俯身和手臂按比赛状态运动。`src/course.ts` 从物理赛道的坡度数据生成网格。`src/dust.ts` 绘制扬尘和碰撞火花。
 - 赛道使用 Rob Tuytel 的 [Dirt Aerial 02](https://polyhaven.com/a/dirt_aerial_02) 材质（Poly Haven，CC0），包含 1K 颜色、OpenGL 法线和粗糙度贴图。海岸远景由图像生成工具制作，近景树木、护栏和路障为程序化模型。
 - 纹理随站点一起发布。离线版还会将纹理嵌入 HTML，无需访问外部资源。

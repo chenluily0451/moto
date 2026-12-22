@@ -126,6 +126,8 @@ try {
     timeout: 20000,
   })
   await capture(offline, 'wall')
+  await offline.waitForFunction(() => document.querySelector('#riderTag').textContent === '撞墙')
+  await offline.waitForFunction(() => Number(document.querySelector('#speed').innerText) > 20)
   await offline.waitForSelector('#result', { timeout: 110000 })
   assert.match(await offline.innerText('#result'), /新纪录/)
   assert.match(await offline.innerText('#result'), /绊倒对手 \d+ 次/)

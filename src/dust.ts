@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { fallPose } from './fall'
 import { ground, Race } from './race'
 import { laneZ } from './course'
 import { surface } from './pixels'
@@ -26,7 +27,7 @@ export function particles(scene: T.Scene) {
   let next = 0,
     last = 0,
     previous: Race | undefined
-  return (race: Race) => {
+  return (race: Race, falls: ReturnType<typeof fallPose>[]) => {
     if (previous !== race) {
       previous = race
       last = 0
@@ -35,18 +36,25 @@ export function particles(scene: T.Scene) {
     const dt = race.elapsed - last
     for (const b of race.bikes) {
       if (Math.abs(b.x - race.player.x) > 750) continue
-      const spark = b.stun > 1
-      if (!spark && (b.speed < 70 || b.airborne || b.bump)) continue
+      const fall = falls[b.id]
+      const spark = fall && fall.t < 0.095 && b.impact?.kind !== 'back'
+      if (fall ? !spark && (fall.t < 0.31 || fall.t > 0.65) : b.speed < 70 || b.airborne || b.bump) continue
       const amount = Math.floor(race.elapsed * 55) - Math.floor(last * 55)
       for (let j = 0; j < amount; j++) {
         const q = pool[next++ % pool.length]
-        q.x = b.x + (spark ? 15 : -18)
-        q.y = ground(b.x - 16) + 2
-        q.z = laneZ(b.lane) + Math.random() * 6
+        q.x = fall
+          ? spark
+            ? fall.x + 15
+            : j % 2 || fall.ry > ground(fall.rx) + 11
+              ? fall.x
+              : fall.rx
+          : b.x - 18
+        q.y = spark ? fall.height : ground(q.x) + 2
+        q.z = laneZ(fall?.lane ?? b.lane) + Math.random() * 6 + (fall ? 18 : 0)
         q.vx = Math.random() * (spark ? 145 : 29) - 33
         q.vy = Math.random() * (spark ? 140 : 32)
         q.life = 1
-        q.spark = spark
+        q.spark = !!spark
       }
     }
     last = race.elapsed
